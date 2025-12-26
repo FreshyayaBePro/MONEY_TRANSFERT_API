@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+// =====================
+// Enums
+// =====================
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum TypeTransaction {
+  DEPOSIT
+  TRANSFER
+  WITHDRAWAL
+  FEE
+}
+
+// =====================
+// Models
+// =====================
+
+model User {
+  id            Int              @id @default(autoincrement())
+  firstname     String
+  lastname      String
+  gender        String
+  phone         String           @unique
+  email         String           @unique
+  password_hash String
+  status        UserStatus
+
+  // relations
+  accounts      AccountOwner[]
+  otps          OTP[]
+
+  // TimeStampMixin
+  created_at    DateTime         @default(now())
+  updated_at    DateTime         @updatedAt
+  deleted_at    DateTime?
+}
+
+model OTP {
+  id         Int      @id @default(autoincrement())
+  code       String
+  is_expire  Boolean
+  expire_at  DateTime
+
+  // relation
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+
+  // (optionnel) si tu veux aussi le mixin ici
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  deleted_at DateTime?
+}
+
+model AccountOwner {
+  id        Int             @id @default(autoincrement())
+  user      User            @relation(fields: [userId], references: [id])
+  userId    Int
+  account   VirtualAccount  @relation(fields: [accountId], references: [id])
+  accountId Int @unique
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  deleted_at DateTime?
+}
+
+
+model VirtualAccount {
+  id        Int    @id @default(autoincrement())
+  balance   Int
+  is_active Boolean
+
+  // relations
+  owner               AccountOwner?
+  sentTransactions    Transactions[] @relation("SenderAccount")
+  receivedTransactions Transactions[] @relation("ReceiverAccount")
+
+  // TimeStampMixin
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  deleted_at DateTime?
+}
+
+model Transactions {
+  id          Int               @id @default(autoincrement())
+  reference   String            @unique
+  type        TypeTransaction
+  amount      Decimal           
+  fee         Int
+  net_amount  Int
+  status      TransactionStatus
+
+  // relations
+  sender_account    VirtualAccount? @relation("SenderAccount", fields: [senderAccountId], references: [id])
+  senderAccountId   Int?
+  receiver_account  VirtualAccount? @relation("ReceiverAccount", fields: [receiverAccountId], references: [id])
+  receiverAccountId Int?
+
+  // TimeStampMixin
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  deleted_at DateTime?
+}
+
+model Platform {
+  id                  Int    @id @default(autoincrement())
+  name                String
+  withdrawal_fee_rate Int
+
+  // TimeStampMixin
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  deleted_at DateTime?
+}
